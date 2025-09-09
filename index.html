@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบจัดการวัสดุคงเหลือ</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Sarabun', sans-serif;
+            background-color: #f0f4f8;
+        }
+        .container {
+            max-width: 1000px;
+            margin: 2rem auto;
+            padding: 2rem;
+            background-color: #ffffff;
+            border-radius: 1rem;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+        }
+        .card {
+            background-color: #f7f9fb;
+            border-radius: 0.75rem;
+            padding: 1.5rem;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+        }
+        input[type="number"]::-webkit-outer-spin-button,
+        input[type="number"]::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type="number"] {
+            -moz-appearance: textfield;
+        }
+        .alert-message {
+            position: fixed;
+            top: 2rem;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 1rem 2rem;
+            border-radius: 0.75rem;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            transition: opacity 0.5s ease-in-out;
+            opacity: 0;
+            pointer-events: none;
+            z-index: 100;
+        }
+        .alert-message.show {
+            opacity: 1;
+        }
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 200;
+            transition: opacity 0.3s ease-in-out;
+            opacity: 0;
+            visibility: hidden;
+        }
+        .modal-overlay.show {
+            opacity: 1;
+            visibility: visible;
+        }
+        .modal-dialog {
+            background-color: #fff;
+            padding: 2rem;
+            border-radius: 1rem;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+            width: 90%;
+            max-width: 400px;
+            text-align: center;
+            animation: modal-zoom 0.3s ease-out;
+        }
+        @keyframes modal-zoom {
+            from {
+                transform: scale(0.9);
+            }
+            to {
+                transform: scale(1);
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 p-4 sm:p-8">
+
+    <!-- Main Container -->
+    <div class="container space-y-8">
+        <h1 class="text-3xl sm:text-4xl font-bold text-center text-blue-800">วัสดุคงเหลือประจำปีงบประมาณ พ.ศ. 2568</h1>
+        <p class="text-center text-gray-500 text-sm">ผู้ใช้งาน: <span id="user-id-display"></span></p>
+
+        <!-- Form Section -->
+        <div class="card space-y-4">
+            <h2 class="text-2xl font-semibold text-gray-700">เพิ่ม/อัปเดต รายการวัสดุ</h2>
+            <form id="product-form" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="col-span-1 sm:col-span-2 lg:col-span-1">
+                    <label for="department" class="block text-sm font-medium text-gray-600">ส่วนงาน</label>
+                    <select id="department" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 p-2">
+                        <option value="สำนักปลัด">สำนักปลัด</option>
+                        <option value="กองคลัง">กองคลัง</option>
+                        <option value="กองการศึกษา">กองการศึกษา</option>
+                        <option value="กองช่าง">กองช่าง</option>
+                        <option value="กองสาธารณสุข">กองสาธารณสุข</option>
+                    </select>
+                </div>
+                <div class="col-span-1 sm:col-span-2 lg:col-span-1">
+                    <label for="product-name" class="block text-sm font-medium text-gray-600">ชื่อวัสดุ</label>
+                    <input type="text" id="product-name" placeholder="ชื่อวัสดุ" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 p-2">
+                </div>
+                <div>
+                    <label for="unit" class="block text-sm font-medium text-gray-600">หน่วยนับ</label>
+                    <input type="text" id="unit" placeholder="เช่น รีม, ด้าม" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 p-2">
+                </div>
+                <div>
+                    <label for="amount-to-add" class="block text-sm font-medium text-gray-600">จำนวนวัสดุที่เพิ่ม</label>
+                    <input type="number" id="amount-to-add" placeholder="0" required min="0" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 p-2">
+                </div>
+                <button type="submit" class="col-span-full rounded-md bg-blue-600 text-white font-semibold py-2 px-4 hover:bg-blue-700 transition-colors">
+                    เพิ่ม/อัปเดตวัสดุ
+                </button>
+            </form>
+        </div>
+
+        <!-- Combined Summary Section -->
+        <div class="card">
+            <h2 class="text-2xl font-semibold text-gray-700 mb-4">ยอดรวมวัสดุทั้งหมด</h2>
+            <div id="total-summary" class="space-y-2">
+                <p class="text-center text-gray-500">กำลังโหลดข้อมูล...</p>
+            </div>
+            <div class="flex">
+                <button id="export-excel-button" class="mt-4 w-full rounded-md bg-green-600 text-white font-semibold py-2 px-4 hover:bg-green-700 transition-colors">
+                    ดาวน์โหลดไฟล์ Excel
+                </button>
+            </div>
+        </div>
+
+        <!-- Inventory List Sections by Department -->
+        <div id="inventory-container" class="space-y-8">
+            <p class="text-center text-gray-500">กำลังโหลดรายการวัสดุ...</p>
+        </div>
+    </div>
+    
+    <!-- Custom Alert Message Box -->
+    <div id="alert-box" class="alert-message"></div>
+
+    <!-- Custom Modal for Prompt and Confirm -->
+    <div id="custom-modal" class="modal-overlay">
+        <div class="modal-dialog">
+            <p id="modal-message" class="text-lg font-medium text-gray-800 mb-4"></p>
+            <div id="modal-input-container" class="mb-4 hidden">
+                <input type="number" id="modal-input" class="w-full p-2 border rounded-md" placeholder="กรุณากรอกจำนวน">
+            </div>
+            <div id="modal-buttons" class="flex justify-center space-x-4">
+                <button id="modal-ok" class="bg-blue-500 text-white rounded-md py-2 px-4 hover:bg-blue-600 transition-colors hidden">ตกลง</button>
+                <button id="modal-yes" class="bg-green-500 text-white rounded-md py-2 px-4 hover:bg-green-600 transition-colors hidden">ใช่</button>
+                <button id="modal-no" class="bg-red-500 text-white rounded-md py-2 px-4 hover:bg-red-600 transition-colors hidden">ไม่</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase SDKs -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, onSnapshot, doc, getDoc, setDoc, updateDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { setLogLevel } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Enable Firestore logging for debugging
+        setLogLevel('Debug');
+
+        // Global variables provided by the environment
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = JSON.parse(typeof __firebase_config !== 'undefined' ? __firebase_config : '{}');
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+        // --- Firebase Initialization ---
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        let userId;
+
+        // --- Authentication ---
+        async function authenticate() {
+            try {
+                if (initialAuthToken) {
+                    await signInWithCustomToken(auth, initialAuthToken);
+                } else {
+                    await signInAnonymously(auth);
+                }
+                userId = auth.currentUser.uid;
+                document.getElementById('user-id-display').textContent = userId;
+                setupRealtimeListeners();
+            } catch (error) {
+                console.error("Firebase authentication failed:", error);
+            }
+        }
+
+        // --- Utility Functions ---
+        function showAlert(message, type) {
+            const alertBox = document.getElementById('alert-box');
+            alertBox.textContent = message;
+            alertBox.className = `alert-message show ${type === 'success' ? 'bg-green-500 text-white' : 'bg-red-500 text-white'}`;
+            setTimeout(() => {
+                alertBox.classList.remove('show');
+            }, 3000);
+        }
+
+        function showPromptModal(message, callback) {
+            const customModal = document.getElementById('custom-modal');
+            const modalMessage = document.getElementById('modal-message');
+            const modalInputContainer = document.getElementById('modal-input-container');
+            const modalInput = document.getElementById('modal-input');
+            const modalOkBtn = document.getElementById('modal-ok');
+            const modalYesBtn = document.getElementById('modal-yes');
+            const modalNoBtn = document.getElementById('modal-no');
+
+            modalMessage.textContent = message;
+            modalInputContainer.classList.remove('hidden');
+            modalOkBtn.classList.remove('hidden');
+            modalYesBtn.classList.add('hidden');
+            modalNoBtn.classList.add('hidden');
+            customModal.classList.add('show');
+            modalInput.value = '';
+            modalInput.focus();
+
+            modalOkBtn.onclick = () => {
+                const value = modalInput.value;
+                customModal.classList.remove('show');
+                callback(value);
+            };
+        }
+
+        function showConfirmModal(message, callback) {
+            const customModal = document.getElementById('custom-modal');
+            const modalMessage = document.getElementById('modal-message');
+            const modalInputContainer = document.getElementById('modal-input-container');
+            const modalOkBtn = document.getElementById('modal-ok');
+            const modalYesBtn = document.getElementById('modal-yes');
+            const modalNoBtn = document.getElementById('modal-no');
+
+            modalMessage.textContent = message;
+            modalInputContainer.classList.add('hidden');
+            modalOkBtn.classList.add('hidden');
+            modalYesBtn.classList.remove('hidden');
+            modalNoBtn.classList.remove('hidden');
+            customModal.classList.add('show');
+
+            modalYesBtn.onclick = () => {
+                customModal.classList.remove('show');
+                callback(true);
+            };
+            modalNoBtn.onclick = () => {
+                customModal.classList.remove('show');
+                callback(false);
+            };
+        }
+
+        // --- Firestore Operations ---
+        const departments = ["สำนักปลัด", "กองคลัง", "กองการศึกษา", "กองช่าง", "กองสาธารณสุข"];
+
+        async function saveProduct(department, productName, unit, amountToAdd) {
+            const docRef = doc(db, `artifacts/${appId}/public/data/inventory`, `${department}-${productName}`);
+            const docSnap = await getDoc(docRef);
+
+            if (docSnap.exists()) {
+                const currentStock = docSnap.data().stock;
+                await updateDoc(docRef, {
+                    stock: currentStock + amountToAdd,
+                    unit: unit,
+                    updatedBy: userId,
+                    updatedAt: new Date(),
+                });
+                showAlert('อัปเดตวัสดุสำเร็จ!', 'success');
+            } else {
+                await setDoc(docRef, {
+                    department: department,
+                    name: productName,
+                    unit: unit,
+                    stock: amountToAdd,
+                    createdBy: userId,
+                    createdAt: new Date(),
+                });
+                showAlert('เพิ่มวัสดุใหม่สำเร็จ!', 'success');
+            }
+        }
+
+        async function updateStock(docId, department, amount, isAdd) {
+            const docRef = doc(db, `artifacts/${appId}/public/data/inventory`, docId);
+            const docSnap = await getDoc(docRef);
+            if (!docSnap.exists()) {
+                showAlert('ไม่พบรายการวัสดุ', 'error');
+                return;
+            }
+
+            const currentStock = docSnap.data().stock;
+            const newStock = isAdd ? currentStock + amount : currentStock - amount;
+
+            if (newStock < 0) {
+                showAlert('จำนวนที่ใช้ไปมากกว่าวัสดุคงเหลือ!', 'error');
+                return;
+            }
+
+            await updateDoc(docRef, {
+                stock: newStock,
+                updatedBy: userId,
+                updatedAt: new Date(),
+            });
+            showAlert('อัปเดตจำนวนสำเร็จ', 'success');
+        }
+
+        async function deleteProduct(docId) {
+            const docRef = doc(db, `artifacts/${appId}/public/data/inventory`, docId);
+            await deleteDoc(docRef);
+            showAlert('ลบรายการสำเร็จ', 'success');
+        }
+
+        // --- Realtime Listeners ---
+        function setupRealtimeListeners() {
+            const inventoryCollection = collection(db, `artifacts/${appId}/public/data/inventory`);
+
+            onSnapshot(inventoryCollection, (snapshot) => {
+                const inventory = {};
+                snapshot.forEach((doc) => {
+                    const data = doc.data();
+                    const department = data.department;
+                    if (!inventory[department]) {
+                        inventory[department] = [];
+                    }
+                    inventory[department].push({ ...data, id: doc.id });
+                });
+                renderAllInventories(inventory);
+                renderCombinedSummary(inventory);
+            }, (error) => {
+                console.error("Error listening to Firestore changes:", error);
+                showAlert('เกิดข้อผิดพลาดในการโหลดข้อมูล', 'error');
+            });
+        }
+
+        // --- Rendering Functions ---
+        function renderAllInventories(inventory) {
+            const inventoryContainer = document.getElementById('inventory-container');
+            inventoryContainer.innerHTML = '';
+
+            if (Object.keys(inventory).length === 0) {
+                inventoryContainer.innerHTML = '<p class="text-center text-gray-500">ยังไม่มีรายการวัสดุ</p>';
+            }
+
+            departments.forEach(dept => {
+                const departmentList = inventory[dept] || [];
+                // Sort products by name
+                departmentList.sort((a, b) => a.name.localeCompare(b.name, 'th'));
+                const deptSection = document.createElement('div');
+                deptSection.className = 'card space-y-4';
+                deptSection.innerHTML = `
+                    <h2 class="text-2xl font-semibold text-gray-700">${dept}</h2>
+                    <div id="inventory-list-${dept.replace(/\s/g, '-')}" class="space-y-4"></div>
+                `;
+                inventoryContainer.appendChild(deptSection);
+                const listElement = deptSection.querySelector(`#inventory-list-${dept.replace(/\s/g, '-')}`);
+
+                if (departmentList.length === 0) {
+                    listElement.innerHTML = '<p class="text-center text-gray-500">ยังไม่มีรายการวัสดุ</p>';
+                } else {
+                    departmentList.forEach(product => {
+                        const productCard = document.createElement('div');
+                        productCard.className = 'product-card bg-white p-4 rounded-lg shadow-md flex flex-col md:flex-row justify-between items-start md:items-center space-y-2 md:space-y-0';
+                        productCard.dataset.id = product.id;
+                        productCard.dataset.department = dept;
+                        
+                        productCard.innerHTML = `
+                            <div class="flex-grow">
+                                <h3 class="text-lg font-semibold text-gray-800">${product.name}</h3>
+                                <p class="text-sm text-gray-600">คงเหลือปัจจุบัน: <span class="text-blue-600 font-bold">${product.stock} ${product.unit}</span></p>
+                            </div>
+                            <div class="flex space-x-2 mt-2 md:mt-0">
+                                <button class="add-btn bg-green-500 text-white rounded-md px-3 py-1 text-sm hover:bg-green-600 transition-colors">เพิ่ม</button>
+                                <button class="used-btn bg-red-500 text-white rounded-md px-3 py-1 text-sm hover:bg-red-600 transition-colors">ใช้ไป</button>
+                                <button class="delete-btn bg-gray-400 text-white rounded-md px-3 py-1 text-sm hover:bg-gray-500 transition-colors">ลบ</button>
+                            </div>
+                        `;
+                        listElement.appendChild(productCard);
+                    });
+                }
+            });
+        }
+
+        function renderCombinedSummary(inventory) {
+            const totalSummary = document.getElementById('total-summary');
+            totalSummary.innerHTML = '';
+            
+            const combined = {};
+            Object.values(inventory).forEach(deptList => {
+                deptList.forEach(product => {
+                    const key = `${product.name} (${product.unit})`;
+                    if (!combined[key]) {
+                        combined[key] = { ...product };
+                    } else {
+                        combined[key].stock += product.stock;
+                    }
+                });
+            });
+
+            const combinedList = Object.values(combined);
+            // Sort combined list by name
+            combinedList.sort((a, b) => a.name.localeCompare(b.name, 'th'));
+
+            if (combinedList.length === 0) {
+                totalSummary.innerHTML = '<p class="text-center text-gray-500">ยังไม่มีรายการวัสดุ</p>';
+            } else {
+                combinedList.forEach(item => {
+                    const summaryItem = document.createElement('div');
+                    summaryItem.className = 'flex justify-between items-center bg-white p-3 rounded-lg shadow-sm';
+                    summaryItem.innerHTML = `
+                        <span class="text-gray-800 font-medium">${item.name}</span>
+                        <span class="text-lg font-bold text-blue-600">${item.stock} ${item.unit}</span>
+                    `;
+                    totalSummary.appendChild(summaryItem);
+                });
+            }
+        }
+
+        // --- Event Listeners ---
+        document.getElementById('product-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const department = document.getElementById('department').value;
+            const productName = document.getElementById('product-name').value.trim();
+            const unit = document.getElementById('unit').value.trim();
+            const amountToAdd = parseInt(document.getElementById('amount-to-add').value, 10);
+
+            if (!productName || !unit || isNaN(amountToAdd) || amountToAdd < 0) {
+                showAlert('กรุณากรอกข้อมูลให้ครบถ้วนและถูกต้อง', 'error');
+                return;
+            }
+            await saveProduct(department, productName, unit, amountToAdd);
+            e.target.reset();
+        });
+
+        document.getElementById('inventory-container').addEventListener('click', (e) => {
+            const targetBtn = e.target;
+            const productCard = targetBtn.closest('.product-card');
+            if (!productCard) return;
+
+            const docId = productCard.dataset.id;
+            const department = productCard.dataset.department;
+
+            if (targetBtn.classList.contains('add-btn')) {
+                showPromptModal(`กรอกจำนวนที่เพิ่ม:`, (amount) => {
+                    const amountToAdd = parseInt(amount, 10);
+                    if (!isNaN(amountToAdd) && amountToAdd > 0) {
+                        updateStock(docId, department, amountToAdd, true);
+                    } else {
+                        showAlert('จำนวนที่เพิ่มไม่ถูกต้อง', 'error');
+                    }
+                });
+            } else if (targetBtn.classList.contains('used-btn')) {
+                showPromptModal(`กรอกจำนวนที่ใช้ไป:`, (amount) => {
+                    const amountUsed = parseInt(amount, 10);
+                    if (!isNaN(amountUsed) && amountUsed > 0) {
+                        updateStock(docId, department, amountUsed, false);
+                    } else {
+                        showAlert('จำนวนที่ใช้ไปไม่ถูกต้อง', 'error');
+                    }
+                });
+            } else if (targetBtn.classList.contains('delete-btn')) {
+                showConfirmModal(`คุณแน่ใจหรือไม่ที่จะลบรายการนี้?`, (isConfirmed) => {
+                    if (isConfirmed) {
+                        deleteProduct(docId);
+                    }
+                });
+            }
+        });
+
+        document.getElementById('export-excel-button').addEventListener('click', async () => {
+            const snapshot = await getDocs(collection(db, `artifacts/${appId}/public/data/inventory`));
+            const allProducts = snapshot.docs.map(doc => doc.data());
+
+            const combined = {};
+            allProducts.forEach(product => {
+                const key = `${product.name} (${product.unit})`;
+                if (!combined[key]) {
+                    combined[key] = { ...product };
+                } else {
+                    combined[key].stock += product.stock;
+                }
+            });
+
+            const combinedList = Object.values(combined);
+            combinedList.sort((a, b) => a.name.localeCompare(b.name, 'th'));
+            
+            let csvContent = "\uFEFF"; // BOM for Thai characters
+            csvContent += `รายการ,หน่วยนับ,คงเหลือ\n`;
+            
+            if (combinedList.length > 0) {
+                combinedList.forEach(item => {
+                    csvContent += `"${item.name}","${item.unit}",${item.stock}\n`;
+                });
+
+                const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+                const link = document.createElement("a");
+                const url = URL.createObjectURL(blob);
+                link.setAttribute("href", url);
+                link.setAttribute("download", "ยอดรวมวัสดุคงเหลือ_2568.csv");
+                link.style.visibility = 'hidden';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                showAlert('ส่งออกข้อมูลสำเร็จ!', 'success');
+            } else {
+                showAlert('ไม่มีข้อมูลสำหรับส่งออก', 'error');
+            }
+        });
+
+        // Start authentication and app logic
+        window.onload = authenticate;
+    </script>
+</body>
+</html>
